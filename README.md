@@ -2,7 +2,7 @@
 
 > 카카오톡 영어회화 오픈채팅방 운영 자동화 도구
 
-매주 참여자 매칭, 영어 토론 주제 생성, 카카오톡 공지 메시지 자동 완성을 도와줍니다.  
+매주 참여자 매칭, 영어 토론 주제 생성, 공지 메시지 자동 생성 및 Slack 전송까지 자동화합니다.  
 Python 초보자도 바로 실행할 수 있도록 설계되었습니다.
 
 ![Python](https://img.shields.io/badge/Python-3.8+-blue)
@@ -20,6 +20,8 @@ Python 초보자도 바로 실행할 수 있도록 설계되었습니다.
 | 주제 생성 | 30개 주제 풀에서 최근 8주 중복 방지 선택 |
 | 공지 생성 | 날짜 + 주제 + 매칭 결합한 메시지 자동 생성 |
 | 클립보드 복사 | 생성된 공지를 바로 붙여넣기 가능하게 복사 |
+| **Slack 전송** | **Incoming Webhook으로 공지 메시지 자동 전송** |
+| **자동 스케줄러** | **매주 특정 요일/시간에 공지 생성 및 Slack 전송 자동 실행** |
 
 ---
 
@@ -99,7 +101,9 @@ pip install -r requirements.txt
 ```
 
 설치되는 라이브러리:
-- **pyperclip**: 클립보드 자동 복사 기능에 사용됩니다.
+- **pyperclip**: 클립보드 자동 복사 기능
+- **requests**: Slack Webhook HTTP 전송
+- **schedule**: 자동 스케줄러 실행
 
 ---
 
@@ -195,6 +199,84 @@ Chris - Diana
 
 ---
 
+## Slack 연동 설정
+
+공지 메시지를 Slack 채널로 자동 전송하려면 Webhook URL을 설정해야 합니다.
+
+### 1. Slack Incoming Webhook URL 발급
+
+1. Slack 워크스페이스에서 **앱 관리** → **Incoming Webhooks** 검색
+2. 새 Webhook 추가 후 채널 지정
+3. 생성된 URL 복사 (`https://hooks.slack.com/services/...` 형태)
+
+### 2. config.json 설정
+
+`data/config.json` 파일을 열고 값을 채웁니다.
+
+```json
+{
+  "slack_webhook_url": "https://hooks.slack.com/services/여기에-URL-입력",
+  "slack_channel": "",
+  "schedule_day": "monday",
+  "schedule_time": "09:00"
+}
+```
+
+| 항목 | 설명 | 예시 |
+|------|------|------|
+| `slack_webhook_url` | Slack Incoming Webhook URL | `https://hooks.slack.com/services/...` |
+| `slack_channel` | 채널 지정 (비워두면 Webhook 기본 채널 사용) | `#general` |
+| `schedule_day` | 자동 실행 요일 (영문 소문자) | `monday`, `friday` |
+| `schedule_time` | 자동 실행 시각 (24시간제) | `09:00`, `18:30` |
+
+> **주의**: `data/config.json` 에는 Webhook URL이 저장됩니다.  
+> 이 파일을 GitHub 등 공개 저장소에 올리지 않도록 주의하세요.
+
+---
+
+## 자동 스케줄러 사용법
+
+스케줄러를 사용하면 매주 정해진 요일/시간에 공지 생성과 Slack 전송이 자동으로 실행됩니다.
+
+### 운영 모드 (실제 사용)
+
+`data/config.json`의 `schedule_day` / `schedule_time` 설정으로 실행됩니다.
+
+```
+python run_scheduler.py
+```
+
+```
+📅 운영 모드: 매주 monday 09:00 실행
+   Ctrl+C 로 중지
+```
+
+- 프로그램이 실행 중인 동안 매주 지정한 시간에 자동으로 공지를 생성하고 Slack으로 전송합니다.
+- **Ctrl+C** 를 누르면 스케줄러가 종료됩니다.
+
+### 테스트 모드 (동작 확인용)
+
+지금 바로 1회 실행 후 N분마다 반복합니다.
+
+```
+python run_scheduler.py --test 2
+```
+
+```
+🔧 테스트 모드: 2분마다 실행
+   지금 바로 1회 실행 후 반복합니다.
+   Ctrl+C 로 중지
+
+[2026-05-15 09:00:01] 작업 시작...
+=============================================
+[이번주 영어회화 공지 ☕]
+...
+=============================================
+✅ Slack 전송 완료 & 기록 저장! (09:00:03)
+```
+
+---
+
 ## 터미널 명령어 전체 정리
 
 ```bash
@@ -204,8 +286,14 @@ cd D:\english-meeting-manager
 # 라이브러리 설치 (처음 한 번만)
 pip install -r requirements.txt
 
-# 프로그램 실행
+# 수동 실행 (대화형 메뉴)
 python run.py
+
+# 스케줄러 실행 (운영 모드)
+python run_scheduler.py
+
+# 스케줄러 테스트 (2분마다 반복)
+python run_scheduler.py --test 2
 ```
 
 ---
@@ -215,7 +303,8 @@ python run.py
 ```
 english-meeting-manager/
 │
-├─ run.py               ← 프로그램 시작 파일 (이것만 실행하면 됩니다)
+├─ run.py               ← 대화형 메뉴 시작 파일
+├─ run_scheduler.py     ← 자동 스케줄러 시작 파일
 │
 ├─ app/                 ← 핵심 기능 코드 폴더
 │  ├─ main.py           ← 메뉴 화면 및 전체 흐름 제어
@@ -224,12 +313,15 @@ english-meeting-manager/
 │  ├─ history.py        ← 매칭/주제 기록 저장 및 읽기
 │  ├─ clipboard.py      ← 클립보드 복사 기능
 │  ├─ participants.py   ← 참여자 추가/삭제/목록
+│  ├─ slack_sender.py   ← Slack Incoming Webhook 전송
+│  ├─ scheduler.py      ← 자동 스케줄러 (공지 생성 + Slack 전송)
 │  └─ utils.py          ← 공통 유틸리티 함수
 │
 ├─ data/                ← 데이터 저장 폴더 (자동 관리)
-│  ├─ participants.txt  ← 참여자 닉네임 목록 (한 줄에 한 명)
+│  ├─ participants.txt    ← 참여자 닉네임 목록 (한 줄에 한 명)
 │  ├─ match_history.json  ← 과거 매칭 기록
-│  └─ topic_history.json  ← 과거 주제 기록
+│  ├─ topic_history.json  ← 과거 주제 기록
+│  └─ config.json         ← Slack Webhook URL 및 스케줄 설정
 │
 ├─ requirements.txt     ← 필요한 라이브러리 목록
 ├─ .gitignore           ← git에서 제외할 파일 목록
@@ -327,10 +419,34 @@ Diana
 
 ---
 
+### Q. Slack 전송이 안 됩니다.
+
+A. 아래 순서로 확인하세요.
+
+1. `data/config.json` 에 `slack_webhook_url` 이 올바르게 입력되어 있는지 확인합니다.
+2. 인터넷 연결 상태를 확인합니다.
+3. Slack 워크스페이스에서 Webhook이 활성화 상태인지 확인합니다.
+
+테스트 모드로 즉시 전송을 확인할 수 있습니다.
+
+```
+python run_scheduler.py --test 1
+```
+
+---
+
+### Q. 스케줄러가 정해진 시간에 실행되지 않습니다.
+
+A. `run_scheduler.py` 가 실행 중인 상태여야 합니다.  
+PC를 끄거나 터미널을 닫으면 스케줄러도 멈춥니다.  
+항상 켜두려면 PC 시작 시 자동 실행 설정이 필요합니다 (Windows 작업 스케줄러 등).
+
+---
+
 ## 기술 정보
 
 - **언어**: Python 3.8+
-- **외부 라이브러리**: pyperclip (클립보드)
+- **외부 라이브러리**: pyperclip (클립보드), requests (Slack HTTP 전송), schedule (스케줄러)
 - **내장 라이브러리**: random, json, os, datetime
 - **인코딩**: UTF-8 (한글 완전 지원)
 - **플랫폼**: Windows / Mac / Linux
@@ -341,7 +457,7 @@ Diana
 
 - [ ] 주차별 출석 체크 기능
 - [ ] 엑셀 파일로 매칭 결과 내보내기
-- [ ] 카카오톡 API 연동 (자동 공지 전송)
+- [x] 자동 공지 전송 (Slack Webhook 연동)
 - [ ] 웹 UI 버전 (Flask/Streamlit)
 - [ ] 참여자별 매칭 횟수 통계
 

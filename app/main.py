@@ -13,6 +13,7 @@ from app.matcher import create_matches, format_matches
 from app.topics import generate_topic
 from app.history import add_match_record, add_topic_record, show_recent_topics
 from app.clipboard import copy_to_clipboard
+from app.slack_sender import send_to_slack
 from app.utils import today_str, next_meeting_date, print_separator
 
 
@@ -126,6 +127,34 @@ def menu_full_notice():
             print("✅ 기록 저장 완료! (클립보드 복사는 실패했습니다)")
 
 
+def menu_send_slack():
+    """[4] Slack으로 즉시 전송"""
+    participants = load_participants()
+
+    if len(participants) < 2:
+        print("\n⚠️  참여자가 2명 이상이어야 합니다.")
+        return
+
+    pairs = create_matches(participants)
+    topic_data = generate_topic()
+    meeting_date = next_meeting_date()
+    notice = build_notice(meeting_date, topic_data, pairs)
+
+    print("\n" + "=" * 45)
+    print(notice)
+    print("=" * 45)
+
+    answer = input("\nSlack으로 전송할까요? (y/n): ").strip().lower()
+    if answer == "y":
+        success = send_to_slack(notice)
+        if success:
+            add_match_record(pairs)
+            add_topic_record(topic_data["topic"], topic_data["questions"])
+            print("✅ Slack 전송 완료 & 기록 저장!")
+        # 클립보드에도 복사
+        copy_to_clipboard(notice)
+
+
 def menu_add_participant():
     """[4] 참여자 추가"""
     name = input("\n추가할 참여자 이름(닉네임): ").strip()
@@ -162,10 +191,11 @@ def show_menu():
     print("  1. 매칭 생성")
     print("  2. 주제 생성")
     print("  3. 전체 공지 생성 (매칭 + 주제 + 복사)")
-    print("  4. 참여자 추가")
-    print("  5. 참여자 삭제")
-    print("  6. 참여자 목록 보기")
-    print("  7. 최근 사용 주제 보기")
+    print("  4. Slack으로 즉시 전송")
+    print("  5. 참여자 추가")
+    print("  6. 참여자 삭제")
+    print("  7. 참여자 목록 보기")
+    print("  8. 최근 사용 주제 보기")
     print("  0. 종료")
     print_separator("-", 38)
 
@@ -193,18 +223,20 @@ def run():
         elif choice == "3":
             menu_full_notice()
         elif choice == "4":
-            menu_add_participant()
+            menu_send_slack()
         elif choice == "5":
-            menu_remove_participant()
+            menu_add_participant()
         elif choice == "6":
-            list_participants()
+            menu_remove_participant()
         elif choice == "7":
+            list_participants()
+        elif choice == "8":
             show_recent_topics(count=10)
         elif choice == "0":
             print("\n프로그램을 종료합니다. 👋")
             break
         else:
-            print("⚠️  잘못된 입력입니다. 0에서 7 사이의 숫자를 입력해주세요.")
+            print("⚠️  잘못된 입력입니다. 0에서 8 사이의 숫자를 입력해주세요.")
 
 
 if __name__ == "__main__":

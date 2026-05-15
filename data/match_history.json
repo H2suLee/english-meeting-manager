@@ -1,1 +1,22 @@
-[]
+[
+  {
+    "date": "2026-05-14",
+    "pairs": [
+      [
+        "Alice",
+        "Charlie",
+        "Bob"
+      ]
+    ]
+  },
+  {
+    "date": "2026-05-14",
+    "pairs": [
+      [
+        "Bob",
+        "Charlie",
+        "Alice"
+      ]
+    ]
+  }
+]
